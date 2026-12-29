@@ -58,6 +58,23 @@ func TestAppRole_createResource(t *testing.T) {
 	}
 }
 
+// A dynamic Entra app's object ID is unknown until its XAppRegistration reports it; the composer
+// must skip composition instead of building a role on a dangling application.
+func TestAppRole_ComposeDesired_NoAppRegObjectID(t *testing.T) {
+	r, err := NewAppRole(testXContext(), inputv1beta1.AppConfig{Name: "grafana", DisplayName: "Grafana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := r.ComposeDesiredResource()
+	if err != nil {
+		t.Fatalf("ComposeDesiredResource error: %v", err)
+	}
+	if got != nil {
+		t.Errorf("ComposeDesiredResource = %v, want nil when AppRegObjectID is empty", got)
+	}
+}
+
 func TestAppRole_IsReady(t *testing.T) {
 	for _, tt := range readyCases() {
 		t.Run(tt.name, func(t *testing.T) {

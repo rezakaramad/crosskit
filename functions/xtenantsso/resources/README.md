@@ -23,6 +23,15 @@ The role assignment also needs the group's observed Azure `ObjectID`. It is ther
 the desired response until the group has been reconciled and its ID is available; a later reconcile
 composes it.
 
+## The tenant's dynamic Entra apps
+
+Besides the shared apps in the input, the XR's `spec.dynamicEntraApps` lists apps created for this
+tenant alone by an `XAppRegistration` (see `xappregistration`). Their object IDs are not known in
+advance, so the function asks Crossplane to fetch each referenced `XAppRegistration` and reads
+`status.applicationObjectID` and `status.servicePrincipalObjectID`. They get the same three resources
+as the shared apps. The group is composed at once; the AppRole and the role assignment are omitted
+until the XAppRegistration reports the IDs.
+
 ## Generated names
 
 Kubernetes names include the app name and the tenant name:

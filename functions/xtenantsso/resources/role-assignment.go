@@ -48,10 +48,11 @@ func NewRoleAssignment(f XContext, app inputv1beta1.AppConfig) (*RoleAssignment,
 	}, nil
 }
 
-// ComposeDesiredResource builds the desired RoleAssignment. It returns nil until the
-// Group has surfaced its object ID; a later reconcile composes the assignment.
+// ComposeDesiredResource builds the desired RoleAssignment.
+// It returns nil until the Group has surfaced its object ID and the app's enterprise application object ID
+// is known; a later reconcile composes the assignment.
 func (s *RoleAssignment) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if s.Group == nil || s.Group.Status.AtProvider.ObjectID == nil {
+	if s.Group == nil || s.Group.Status.AtProvider.ObjectID == nil || s.app.EnterpriseAppObjectID == "" {
 		return nil, nil
 	}
 	return s.ComposeDesiredResourceFrom(s.createResource())

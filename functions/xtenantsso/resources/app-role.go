@@ -39,8 +39,13 @@ func NewAppRole(f XContext, app inputv1beta1.AppConfig) (*AppRole, error) {
 	}, nil
 }
 
-// ComposeDesiredResource builds the desired AppRole.
+// ComposeDesiredResource builds the desired AppRole. It returns nil until the app's
+// registration object ID is known; a later reconcile composes the role.
 func (a *AppRole) ComposeDesiredResource() (*composer.DesiredResource, error) {
+	// This only matters for dynamic apps whose registration object ID is not yet known.
+	if a.app.AppRegObjectID == "" {
+		return nil, nil
+	}
 	return a.ComposeDesiredResourceFrom(a.createResource())
 }
 

@@ -95,6 +95,27 @@ func TestRoleAssignment_ComposeDesired_NoObservedGroup(t *testing.T) {
 	}
 }
 
+// A dynamic Entra app's enterprise application object ID is unknown until its XAppRegistration
+// reports it; the composer must skip composition instead of assigning on a dangling resource.
+func TestRoleAssignment_ComposeDesired_NoEnterpriseAppObjectID(t *testing.T) {
+	r, err := NewRoleAssignment(testXContext(), inputv1beta1.AppConfig{Name: "grafana", DisplayName: "Grafana"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groupObjectID := "grafana-group-uuid"
+	r.Group = &groupsv1beta1.Group{
+		Status: groupsv1beta1.GroupStatus{AtProvider: groupsv1beta1.GroupObservation{ObjectID: &groupObjectID}},
+	}
+
+	got, err := r.ComposeDesiredResource()
+	if err != nil {
+		t.Fatalf("ComposeDesiredResource error: %v", err)
+	}
+	if got != nil {
+		t.Errorf("ComposeDesiredResource = %v, want nil when EnterpriseAppObjectID is empty", got)
+	}
+}
+
 func TestRoleAssignment_IsReady(t *testing.T) {
 	for _, tt := range readyCases() {
 		t.Run(tt.name, func(t *testing.T) {

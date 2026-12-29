@@ -11,6 +11,7 @@ import (
 	appv1beta1 "github.com/upbound/provider-azuread/v2/apis/namespaced/app/v1beta1"
 	applicationsv1beta1 "github.com/upbound/provider-azuread/v2/apis/namespaced/applications/v1beta1"
 	groupsv1beta1 "github.com/upbound/provider-azuread/v2/apis/namespaced/groups/v1beta1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 
@@ -38,6 +39,63 @@ func init() {
 	utilruntime.Must(appv1beta1.AddToScheme(composed.Scheme))
 	utilruntime.Must(applicationsv1beta1.AddToScheme(composed.Scheme))
 	utilruntime.Must(groupsv1beta1.AddToScheme(composed.Scheme))
+}
+
+// requireDynamicEntraApps asks Crossplane for the XAppRegistration of every dynamic Entra app
+// in the XR's spec.
+// Crossplane fetches them and calls the function again with them in the request.
+func requireDynamicEntraApps(rsp *fnv1.RunFunctionResponse, xd *xtenantssov1beta1.XTenantSSO) {
+	if len(xd.Spec.DynamicEntraApps) == 0 {
+		return
+	}
+
+	selectors := make(map[string]*fnv1.ResourceSelector, len(xd.Spec.DynamicEntraApps))
+
+	for _, app := range xd.Spec.DynamicEntraApps {
+		selectors["xappregistration-"+app.Name] = &fnv1.ResourceSelector{
+			ApiVersion: "idp.rezakara.demo/v1beta1",
+			Kind:       "XAppRegistration",
+			Match:      &fnv1.ResourceSelector_MatchName{MatchName: app.XAppRegistrationRef.Name},
+			Namespace:  &app.XAppRegistrationRef.Namespace,
+		}
+	}
+
+	rsp.Requirements = &fnv1.Requirements{Resources: selectors}
+}
+
+// resolveDynamicApps returns an app for every dynamic Entra app in the XR's spec, with the object IDs
+// its XAppRegistration reports. The IDs stay empty until Crossplane has fetched the XAppRegistration
+// and it reports them, so the app's AppRole and RoleAssignment wait.
+func resolveDynamicApps(req *fnv1.RunFunctionRequest, xd *xtenantssov1beta1.XTenantSSO) ([]inputv1beta1.AppConfig, error) {
+	apps := make([]inputv1beta1.AppConfig, 0, len(xd.Spec.DynamicEntraApps))
+
+	// For each dynamic Entra app, try to get its XAppRegistration from the request.
+	// If it is not yet available, the app's object IDs will stay empty until Crossplane fetches it.
+	// If it is available, extract the object IDs from its status.
+	for _, dyn := range xd.Spec.DynamicEntraApps {
+		app := inputv1beta1.AppConfig{
+			Name:        dyn.Name,
+			DisplayName: dyn.DisplayName,
+		}
+
+		// Has Crossplane delivered the required XAppRegistration, e.g., xappregistration-grafana,
+		// for this dynamic app?
+		required, _, err := request.GetRequiredResource(req, "xappregistration-"+dyn.Name)
+		if err != nil {
+			return nil, errors.Wrapf(err, "cannot get required XAppRegistration for %s", dyn.Name)
+		}
+
+		// If the required resource is not yet available, we will not populate the object IDs.
+		if len(required) > 0 {
+			obj := required[0].Resource.Object
+			app.AppRegObjectID, _, _ = unstructured.NestedString(obj, "status", "applicationObjectID")
+			app.EnterpriseAppObjectID, _, _ = unstructured.NestedString(obj, "status", "servicePrincipalObjectID")
+		}
+
+		apps = append(apps, app)
+	}
+
+	return apps, nil
 }
 
 // buildComposers constructs the Group, AppRole and RoleAssignment composers for every app in the input.
@@ -127,6 +185,16 @@ func (f *Function) RunFunction(
 		"xr-kind", xr.Resource.GetKind(),
 		"xr-name", xr.Resource.GetName(),
 	)
+
+	// The tenant's dynamic Entra apps, created per tenant by an XAppRegistration,
+	// get the same resources as the shared apps in the input.
+	requireDynamicEntraApps(rsp, &xd)
+	dynamicApps, err := resolveDynamicApps(req, &xd)
+	if err != nil {
+		response.Fatal(rsp, errors.Wrap(err, "cannot get the tenant's dynamic Entra apps"))
+		return rsp, nil
+	}
+	input.Apps = append(input.Apps, dynamicApps...)
 
 	// Build the function context that will be passed to the buildComposers function.
 	fnContext := resources.XContext{

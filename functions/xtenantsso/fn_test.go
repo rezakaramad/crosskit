@@ -75,6 +75,36 @@ func withObservedGroup(req *fnv1.RunFunctionRequest, name, objectID string) *fnv
 	return req
 }
 
+// withGrafanaDynamicEntraApp adds a grafana dynamic Entra app to the XR's spec.
+func withGrafanaDynamicEntraApp(req *fnv1.RunFunctionRequest) *fnv1.RunFunctionRequest {
+	req.Observed.Composite.Resource = resource.MustStructJSON(`{
+		"apiVersion": "idp.rezakara.demo/v1beta1",
+		"kind": "XTenantSSO",
+		"metadata": {"name": "pillow-factory"},
+		"spec": {"dynamicEntraApps": [{
+			"name": "grafana",
+			"displayName": "Grafana",
+			"xAppRegistrationRef": {"name": "grafana-pillow-factory", "namespace": "observability"}
+		}]}
+	}`)
+	return req
+}
+
+// withRequiredGrafanaAppRegistration adds the XAppRegistration Crossplane fetched for the grafana dynamic Entra app.
+func withRequiredGrafanaAppRegistration(req *fnv1.RunFunctionRequest, status string) *fnv1.RunFunctionRequest {
+	req.RequiredResources = map[string]*fnv1.Resources{
+		"xappregistration-grafana": {Items: []*fnv1.Resource{{
+			Resource: resource.MustStructJSON(`{
+				"apiVersion": "idp.rezakara.demo/v1beta1",
+				"kind": "XAppRegistration",
+				"metadata": {"name": "grafana-pillow-factory", "namespace": "observability"},
+				"status": ` + status + `
+			}`),
+		}}},
+	}
+	return req
+}
+
 func TestRunFunction(t *testing.T) {
 	cases := map[string]struct {
 		reason string
@@ -101,6 +131,33 @@ func TestRunFunction(t *testing.T) {
 			reason: "The number of resources follows the apps list",
 			req:    inputWith(vaultApp),
 			want:   []string{"group-vault-pillow-factory", "app-role-vault-pillow-factory"},
+		},
+		"DynamicEntraAppWaitsForXAppRegistration": {
+			reason: "A dynamic Entra app's group is composed at once; its role and assignment wait for the XAppRegistration",
+			req:    withGrafanaDynamicEntraApp(inputWith(vaultApp)),
+			want: []string{
+				"group-vault-pillow-factory", "app-role-vault-pillow-factory",
+				"group-grafana-pillow-factory",
+			},
+		},
+		"AppRegistrationWaitsForIDsInStatus": {
+			reason: "An XAppRegistration that does not report its IDs yet is treated as missing",
+			req:    withRequiredGrafanaAppRegistration(withGrafanaDynamicEntraApp(inputWith(vaultApp)), `{}`),
+			want: []string{
+				"group-vault-pillow-factory", "app-role-vault-pillow-factory",
+				"group-grafana-pillow-factory",
+			},
+		},
+		"AppRegistrationComposesAllOnceIDsAreKnown": {
+			reason: "Once the XAppRegistration reports its IDs and the group has its object ID, role and assignment follow",
+			req: withObservedGroup(
+				withRequiredGrafanaAppRegistration(withGrafanaDynamicEntraApp(inputWith(vaultApp)),
+					`{"applicationObjectID": "grafana-appreg-uuid", "servicePrincipalObjectID": "grafana-entapp-uuid"}`),
+				"group-grafana-pillow-factory", "22222222-2222-2222-2222-222222222222"),
+			want: []string{
+				"group-vault-pillow-factory", "app-role-vault-pillow-factory",
+				"group-grafana-pillow-factory", "app-role-grafana-pillow-factory", "roleassignment-grafana-sso-role-pillow-factory",
+			},
 		},
 	}
 
@@ -133,5 +190,22 @@ func TestRunFunction(t *testing.T) {
 				t.Errorf("%s\ndesired resources -want +got:\n%s", tc.reason, diff)
 			}
 		})
+	}
+}
+
+// The function must ask Crossplane for exactly the XAppRegistration each dynamic Entra app references.
+func TestRunFunction_RequiresDynamicEntraApps(t *testing.T) {
+	f := &Function{log: logging.NewNopLogger()}
+	rsp, err := f.RunFunction(context.Background(), withGrafanaDynamicEntraApp(inputWith(vaultApp)))
+	if err != nil {
+		t.Fatalf("RunFunction() error: %v", err)
+	}
+
+	sel, ok := rsp.GetRequirements().GetResources()["xappregistration-grafana"]
+	if !ok {
+		t.Fatalf("requirements = %v, want xappregistration-grafana", rsp.GetRequirements())
+	}
+	if sel.GetKind() != "XAppRegistration" || sel.GetMatchName() != "grafana-pillow-factory" || sel.GetNamespace() != "observability" {
+		t.Errorf("selector = %v, want XAppRegistration observability/grafana-pillow-factory", sel)
 	}
 }
