@@ -19,8 +19,9 @@ func testXContext() XContext {
 		},
 	}
 	d := &inputv1beta1.Input{
-		MsGraphObjectID:   "msgraph-sp-uuid",
-		ProviderConfigRef: inputv1beta1.ProviderConfigRef{Name: "azuread-pc", Kind: "ProviderConfig"},
+		MsGraphObjectID:              "msgraph-sp-uuid",
+		CrossplaneServicePrincipalID: "crossplane-sp-uuid",
+		ProviderConfigRef:            inputv1beta1.ProviderConfigRef{Name: "azuread-pc", Kind: "ProviderConfig"},
 	}
 	return XContext{XR: xr, Defaults: d}
 }

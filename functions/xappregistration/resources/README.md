@@ -27,6 +27,10 @@ Application -> Principal -> PermissionGrant
 A resource that needs another resource's observed Azure ID is omitted from the desired response
 until that resource has been reconciled and its ID is available; a later reconcile composes it.
 
+The Application and the Principal are owned by Crossplane's service principal
+(`crossplaneServicePrincipalID` in the input). Crossplane holds `Application.ReadWrite.OwnedBy`, so
+without it Entra refuses to add the enterprise application, the password and the roles.
+
 Only members of an assigned group can sign in, because the enterprise application requires a role
 assignment. `xtenantsso` can add tenant roles and assignments on top, reading the app's IDs from this
 XR's status.

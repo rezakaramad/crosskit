@@ -79,6 +79,9 @@ func (p *Principal) createResource() *serviceprincipalsv1beta1.Principal {
 				ClientID: p.Application.Status.AtProvider.ClientID,
 				// Only users assigned one of the app's roles can sign in.
 				AppRoleAssignmentRequired: new(true),
+				Owners: []*string{
+					&defaults.CrossplaneServicePrincipalID,
+				},
 			},
 			ManagedResourceSpec: commonv2.ManagedResourceSpec{
 				ProviderConfigReference: &commonv1.ProviderConfigReference{

@@ -31,6 +31,9 @@ func TestPrincipal_createResource(t *testing.T) {
 	if got.Spec.ForProvider.AppRoleAssignmentRequired == nil || !*got.Spec.ForProvider.AppRoleAssignmentRequired {
 		t.Errorf("AppRoleAssignmentRequired = %v, want true", got.Spec.ForProvider.AppRoleAssignmentRequired)
 	}
+	if len(got.Spec.ForProvider.Owners) != 1 || *got.Spec.ForProvider.Owners[0] != "crossplane-sp-uuid" {
+		t.Errorf("Owners = %v, want [crossplane-sp-uuid]", got.Spec.ForProvider.Owners)
+	}
 }
 
 // When the Application hasn't surfaced its ClientID yet, the composer must skip composition

@@ -73,6 +73,9 @@ func (a *Application) createResource() *applicationsv1beta1.Application {
 				DisplayName:           &xr.Spec.DisplayName,
 				SignInAudience:        new("AzureADMyOrg"),
 				PreventDuplicateNames: new(true),
+				Owners: []*string{
+					&defaults.CrossplaneServicePrincipalID,
+				},
 				Web: &applicationsv1beta1.WebParameters{
 					RedirectUris: redirectURIs,
 				},

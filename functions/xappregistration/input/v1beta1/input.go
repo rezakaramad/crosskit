@@ -21,6 +21,11 @@ type Input struct {
 	// +kubebuilder:validation:MinLength=1
 	MsGraphObjectID string `json:"msGraphObjectID"`
 
+	// CrossplaneServicePrincipalID is the object ID of Crossplane's service principal. It is set as owner
+	// of the app and its enterprise application, since Crossplane may only manage apps it owns.
+	// +kubebuilder:validation:MinLength=1
+	CrossplaneServicePrincipalID string `json:"crossplaneServicePrincipalID"`
+
 	// ProviderConfigRef references the AzureAD ProviderConfig to use.
 	ProviderConfigRef ProviderConfigRef `json:"providerConfigRef"`
 }

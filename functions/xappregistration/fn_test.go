@@ -36,6 +36,7 @@ func input() *fnv1.RunFunctionRequest {
 			"apiVersion": "defaults.fn.crossplane.io/v1beta1",
 			"kind": "Input",
 			"msGraphObjectID": "msgraph-sp-uuid",
+			"crossplaneServicePrincipalID": "crossplane-sp-uuid",
 			"providerConfigRef": {"name": "azuread-pc", "kind": "ProviderConfig"}
 		}`),
 	}

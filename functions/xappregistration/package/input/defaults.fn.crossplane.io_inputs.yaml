@@ -28,6 +28,12 @@ spec:
               may reject unrecognized values.
               More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
             type: string
+          crossplaneServicePrincipalID:
+            description: |-
+              CrossplaneServicePrincipalID is the object ID of Crossplane's service principal. It is set as owner
+              of the app and its enterprise application, since Crossplane may only manage apps it owns.
+            minLength: 1
+            type: string
           kind:
             description: |-
               Kind is a string value representing the REST resource this object represents.
@@ -61,6 +67,7 @@ spec:
             - name
             type: object
         required:
+        - crossplaneServicePrincipalID
         - msGraphObjectID
         - providerConfigRef
         type: object

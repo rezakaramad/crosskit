@@ -38,6 +38,10 @@ func TestApplication_createResource(t *testing.T) {
 	if got.Spec.ProviderConfigReference == nil || got.Spec.ProviderConfigReference.Name != "azuread-pc" {
 		t.Errorf("ProviderConfigReference = %v, want name=azuread-pc", got.Spec.ProviderConfigReference)
 	}
+	// Crossplane may only manage apps it owns.
+	if len(got.Spec.ForProvider.Owners) != 1 || *got.Spec.ForProvider.Owners[0] != "crossplane-sp-uuid" {
+		t.Errorf("Owners = %v, want [crossplane-sp-uuid]", got.Spec.ForProvider.Owners)
+	}
 }
 
 func TestApplication_IsReady(t *testing.T) {
