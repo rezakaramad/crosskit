@@ -18,20 +18,25 @@ type XAppRegistration struct {
 type XAppRegistrationSpec struct {
 	// DisplayName is the app registration's name in Entra ID.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=120
 	DisplayName string `json:"displayName"`
 
 	// RedirectURIs are the web redirect URIs of the app registration.
 	// +kubebuilder:validation:MinItems=1
+	// +kubebuilder:validation:MaxItems=20
+	// +kubebuilder:validation:items:MaxLength=256
 	RedirectURIs []string `json:"redirectURIs"`
 
 	// AppRoles are the roles the app defines. Users get one through RoleAssignments and
 	// receive its value in the token's roles claim.
 	// +listType=map
 	// +listMapKey=value
+	// +kubebuilder:validation:MaxItems=20
 	AppRoles []AppRole `json:"appRoles,omitempty"`
 
 	// RoleAssignments give an app role to an Entra ID group. Only members of an assigned
 	// group can sign in to the app.
+	// +kubebuilder:validation:MaxItems=50
 	RoleAssignments []RoleAssignment `json:"roleAssignments,omitempty"`
 
 	// WriteConnectionSecretToRef names the Secret the client secret is written to, under the
@@ -50,10 +55,12 @@ type AppRole struct {
 
 	// DisplayName is the role's name in Entra ID.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=120
 	DisplayName string `json:"displayName"`
 
 	// Description describes what the role allows.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=250
 	Description string `json:"description"`
 }
 
@@ -61,10 +68,12 @@ type AppRole struct {
 type RoleAssignment struct {
 	// Role is the value of the app role to assign.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=20
 	Role string `json:"role"`
 
 	// GroupObjectID is the object ID of the Entra ID group that gets the role.
 	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=36
 	GroupObjectID string `json:"groupObjectID"`
 }
 
