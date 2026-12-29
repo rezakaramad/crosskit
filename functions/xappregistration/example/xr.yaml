@@ -1,0 +1,16 @@
+# Replace this with your XR!
+apiVersion: idp.rezakara.demo/v1beta1
+kind: XAppRegistration
+metadata:
+  name: grafana-pillow-factory
+spec:
+  displayName: Grafana (pillow-factory)
+  redirectURIs:
+    - https://pillow-factory.grafana.example.com/login/azuread
+  appRoles:
+    - value: Admin
+      displayName: Grafana Admin
+      description: Full access to Grafana.
+  roleAssignments:
+    - role: Admin
+      groupObjectID: 00000000-0000-0000-0000-000000000000

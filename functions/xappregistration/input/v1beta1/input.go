@@ -1,0 +1,35 @@
+// Package v1beta1 contains the input type for this Function
+// +kubebuilder:object:generate=true
+// +groupName=defaults.fn.crossplane.io
+// +versionName=v1beta1
+package v1beta1
+
+import (
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+// Input can be used to provide input to this Function.
+// +kubebuilder:object:root=true
+// +kubebuilder:storageversion
+// +kubebuilder:resource:categories=crossplane
+type Input struct {
+	metav1.TypeMeta   `json:",inline"`
+	metav1.ObjectMeta `json:"metadata,omitempty"`
+
+	// MsGraphObjectID is the object ID of the Microsoft Graph service principal in the Entra ID tenant.
+	// The sign-in scopes are granted on it.
+	// +kubebuilder:validation:MinLength=1
+	MsGraphObjectID string `json:"msGraphObjectID"`
+
+	// ProviderConfigRef references the AzureAD ProviderConfig to use.
+	ProviderConfigRef ProviderConfigRef `json:"providerConfigRef"`
+}
+
+type ProviderConfigRef struct {
+	// Name is the name of the ProviderConfig to use.
+	// +kubebuilder:validation:MinLength=1
+	Name string `json:"name"`
+	// Kind is the kind of the ProviderConfig.
+	// +kubebuilder:validation:MinLength=1
+	Kind string `json:"kind"`
+}

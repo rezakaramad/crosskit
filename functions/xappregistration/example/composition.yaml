@@ -1,0 +1,24 @@
+apiVersion: apiextensions.crossplane.io/v1
+kind: Composition
+metadata:
+  name: xappregistration
+spec:
+  compositeTypeRef:
+    apiVersion: idp.rezakara.demo/v1beta1
+    kind: XAppRegistration
+  mode: Pipeline
+  pipeline:
+    - step: run-the-template
+      functionRef:
+        name: xappregistration
+      input:
+        apiVersion: defaults.fn.crossplane.io/v1beta1
+        kind: Input
+
+        # The ObjectID of the Microsoft Graph service principal in the Entra ID tenant.
+        msGraphObjectID: 00000000-0000-0000-0000-000000000000
+
+        # The provider config all resources should reference.
+        providerConfigRef:
+          name: azuread
+          kind: ClusterProviderConfig

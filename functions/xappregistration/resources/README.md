@@ -1,0 +1,66 @@
+# Entra ID app registration resources
+
+This package builds the Azure resources composed for each `XAppRegistration`.
+The XR's spec sets the app's display name, redirect URIs, roles and role assignments. Every resource
+below is scoped to the XR's name and uses the provider configuration from the input.
+
+## Resources
+
+| Composer | Kind | Purpose |
+| --- | --- | --- |
+| `Application` | `Application` | Creates the app registration with its display name and redirect URIs. |
+| `Principal` | `Principal` | Creates the app's enterprise application; only assigned users can sign in. |
+| `Password` | `Password` | Creates the app's client secret and writes it to a Secret. |
+| `PermissionGrant` | `PermissionGrant` | Grants admin consent for `openid`, `profile` and `email` on Microsoft Graph. |
+| `ClientIDSecret` | `Secret` | Writes the app's client ID to a Secret. |
+| `AppRole` | `AppRole` | Creates one of the roles in `spec.appRoles`. |
+| `RoleAssignment` | `RoleAssignment` | Gives a role to an Entra ID group, per entry in `spec.roleAssignments`. |
+
+```text
+Application -> Principal -> PermissionGrant
+     |              `-----> RoleAssignment   (one per spec.roleAssignments entry)
+     |-> Password
+     |-> ClientIDSecret
+     `-> AppRole                               (one per spec.appRoles entry)
+```
+
+A resource that needs another resource's observed Azure ID is omitted from the desired response
+until that resource has been reconciled and its ID is available; a later reconcile composes it.
+
+Only members of an assigned group can sign in, because the enterprise application requires a role
+assignment. `xtenantsso` can add tenant roles and assignments on top, reading the app's IDs from this
+XR's status.
+
+## Status
+
+The XR reports the app's IDs once the provider has surfaced them:
+
+| Field | Value |
+| --- | --- |
+| `applicationObjectID` | The app registration's object ID. |
+| `servicePrincipalObjectID` | The enterprise application's object ID. |
+| `clientID` | The app's client ID. |
+
+## Secrets
+
+The app reads its client credentials from two Secrets in the XR's namespace. Their names come from
+`spec.writeConnectionSecretToRef.name` when set:
+
+| Secret | Default name | With `writeConnectionSecretToRef.name: N` | Key | Written by |
+| --- | --- | --- | --- | --- |
+| Client ID | `client-id-{name}` | `N-client-id` | `client-id` | The function, from the Application's observed client ID. |
+| Client secret | `client-secret-{name}` | `N` | `attribute.value` | The provider, as the Password's connection secret. |
+
+## Generated names
+
+Kubernetes names and internal Crossplane composition names are `{kind}-{name}`, where `{name}` is the
+XR's name: `application-{name}`, `principal-{name}`, `password-{name}` and `permission-grant-{name}`.
+Roles are `app-role-{name}-{value}`, and role assignments `roleassignment-{name}-{hash}`, where the hash
+is taken from the role and the group, so every assignment gets its own name.
+
+## Role IDs
+
+A role's ID is a UUIDv5 of `{name}-{value}`, so it is stable and the role assignment derives the same
+value. Role IDs are immutable in Entra, so changing the derivation makes the provider refuse the update.
+
+Deleting the XR removes every resource, and with them the app registration in Entra.
