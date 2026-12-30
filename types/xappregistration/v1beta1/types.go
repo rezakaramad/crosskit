@@ -39,9 +39,18 @@ type XAppRegistrationSpec struct {
 	// +kubebuilder:validation:MaxItems=50
 	RoleAssignments []RoleAssignment `json:"roleAssignments,omitempty"`
 
+	// ServiceAccountName is a ServiceAccount in the XR's namespace that the app authenticates as, with its
+	// projected token (audience api://AzureADTokenExchange), instead of a client secret. When set, the app
+	// gets a federated identity credential and no client secret.
+	// +kubebuilder:validation:MinLength=1
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	ServiceAccountName string `json:"serviceAccountName,omitempty"`
+
 	// WriteConnectionSecretToRef names the Secret the client secret is written to, under the
 	// key attribute.value. The client ID is written to <name>-client-id, under the key client-id.
-	// Defaults to client-secret-<XR name> and client-id-<XR name>.
+	// Defaults to client-secret-<XR name> and client-id-<XR name>. Without a client secret
+	// (serviceAccountName set), only the client ID Secret is written.
 	WriteConnectionSecretToRef *SecretReference `json:"writeConnectionSecretToRef,omitempty"`
 }
 
