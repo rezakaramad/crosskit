@@ -16,13 +16,15 @@ type XTenantSSO struct {
 
 type XTenantSSOSpec struct {
 	// DynamicEntraApps lists the tenant's own Entra apps, each created by an XAppRegistration.
+	// Platform engineers always create these when onboarding the tenant, unlike the apps
+	// tenants create in their own namespaces.
 	// A Group, an AppRole and a RoleAssignment are created for each one, like for the apps in the function input.
 	// +listType=map
 	// +listMapKey=name
 	DynamicEntraApps []DynamicEntraApp `json:"dynamicEntraApps,omitempty"`
 }
 
-// DynamicEntraApp identifies one of the tenant's own Entra apps.
+// DynamicEntraApp identifies one of the tenant's own Entra apps, created by the platform through an XAppRegistration.
 type DynamicEntraApp struct {
 	// Name is a short identifier used in resource names, such as grafana.
 	// +kubebuilder:validation:MinLength=1
