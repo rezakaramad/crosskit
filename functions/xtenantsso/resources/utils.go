@@ -1,11 +1,43 @@
 package resources
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
-	inputv1beta1 "github.com/rezakaramad/crosskit/functions/xtenantsso/input/v1beta1"
+
+	"github.com/crossplane/function-sdk-go/resource"
 )
+
+// applicationProviderID is the provider's ID of an application, built from its object ID.
+func applicationProviderID(objectID string) string {
+	return "/applications/" + objectID
+}
+
+// appRoleName is the name of the tenant's role on an app, used both internally and in Kubernetes.
+func appRoleName(app, tenant string) string {
+	return fmt.Sprintf("app-role-%s-%s", app, tenant)
+}
+
+// groupResourceName is the internal name of an app's group. The RoleAssignment looks the group up by it.
+func groupResourceName(app, tenant string) resource.Name {
+	return resource.Name(fmt.Sprintf("group-%s-%s", app, tenant))
+}
+
+// groupName is the Kubernetes name of an app's group.
+func groupName(app, tenant string) string {
+	return fmt.Sprintf("acl-plt-%s-tenant-%s", app, tenant)
+}
+
+// roleAssignmentResourceName is the internal name of the tenant's role assignment on an app.
+func roleAssignmentResourceName(app, tenant string) resource.Name {
+	return resource.Name(fmt.Sprintf("roleassignment-%s-sso-role-%s", app, tenant))
+}
+
+// roleAssignmentName is the Kubernetes name of the tenant's role assignment on an app.
+func roleAssignmentName(app, tenant string) string {
+	return fmt.Sprintf("acl-plt-%s-sso-role-%s", app, tenant)
+}
 
 // pascal converts a string to PascalCase by splitting on '-', '_', or ' '
 // and capitalizing the first letter of each resulting part.
@@ -19,15 +51,8 @@ func pascal(s string) string {
 	return strings.Join(parts, "")
 }
 
-// generateRoleUID returns a deterministic UUIDv5 (SHA-1, DNS namespace) for the
-// given string, so the same input always produces the same role UID.
-func generateRoleUID(s string) string {
-	return uuid.NewSHA1(uuid.NameSpaceDNS, []byte(s)).String()
-}
-
-// roleUID is the UID of an app's role for a tenant. The AppRole sets it and the
-// RoleAssignment refers to it, so both must derive it here. Role IDs are immutable
-// in Entra, so changing the seed would make the provider refuse the update.
-func roleUID(app inputv1beta1.AppConfig, tenant string) string {
-	return generateRoleUID(app.Name + "-" + tenant)
+// roleUID is the UID of an app's role for a tenant: a UUIDv5 of the app and tenant names, so the
+// AppRole and its RoleAssignment derive the same ID. Role IDs are immutable in Entra.
+func roleUID(app, tenant string) string {
+	return uuid.NewSHA1(uuid.NameSpaceDNS, []byte(app+"-"+tenant)).String()
 }

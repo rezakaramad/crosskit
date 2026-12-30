@@ -16,13 +16,16 @@ import (
 // AppRole composes the tenant's role on one app registration.
 type AppRole struct {
 	XComposer
-	app              inputv1beta1.AppConfig
 	ObservedResource *applicationsv1beta1.AppRole
+
+	// AppSpec is the configuration of the app for which this role is defined.
+	AppSpec inputv1beta1.AppConfig
 }
 
-// NewAppRole creates an AppRole composer and deserializes any observed AppRole.
-func NewAppRole(f XContext, app inputv1beta1.AppConfig) (*AppRole, error) {
-	resourceName := resource.Name(fmt.Sprintf("app-role-%s-%s", app.Name, f.XR.Name))
+// NewAppRole creates an AppRole composer. The app's registration object ID comes already
+// resolved in appSpec, from the input or the app's XAppRegistration.
+func NewAppRole(f XContext, appSpec inputv1beta1.AppConfig) (*AppRole, error) {
+	resourceName := resource.Name(appRoleName(appSpec.Name, f.XR.Name))
 	observed, err := composer.ConvertObserved[applicationsv1beta1.AppRole](f.Observed, resourceName)
 	if err != nil {
 		return nil, err
@@ -32,10 +35,10 @@ func NewAppRole(f XContext, app inputv1beta1.AppConfig) (*AppRole, error) {
 		XComposer: XComposer{
 			FunctionContext: f,
 			ResourceName:    resourceName,
-			ConditionType:   app.DisplayName + "AppRoleReady",
+			ConditionType:   appSpec.DisplayName + "AppRoleReady",
 		},
-		app:              app,
 		ObservedResource: observed,
+		AppSpec:          appSpec,
 	}, nil
 }
 
@@ -43,7 +46,7 @@ func NewAppRole(f XContext, app inputv1beta1.AppConfig) (*AppRole, error) {
 // registration object ID is known; a later reconcile composes the role.
 func (a *AppRole) ComposeDesiredResource() (*composer.DesiredResource, error) {
 	// This only matters for dynamic apps whose registration object ID is not yet known.
-	if a.app.AppRegObjectID == "" {
+	if a.AppSpec.AppRegObjectID == "" {
 		return nil, nil
 	}
 	return a.ComposeDesiredResourceFrom(a.createResource())
@@ -67,13 +70,13 @@ func (a *AppRole) createResource() *applicationsv1beta1.AppRole {
 	tenant := a.FunctionContext.XR.GetName()
 	defaults := a.FunctionContext.Defaults
 
-	applicationID := "/applications/" + a.app.AppRegObjectID
-	description := fmt.Sprintf("%s Access for %s", a.app.DisplayName, tenant)
-	uid := roleUID(a.app, tenant)
+	applicationID := applicationProviderID(a.AppSpec.AppRegObjectID)
+	uid := roleUID(a.AppSpec.Name, tenant)
+	description := fmt.Sprintf("%s Access for %s", a.AppSpec.DisplayName, tenant)
 
 	return &applicationsv1beta1.AppRole{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("app-role-%s-%s", a.app.Name, tenant),
+			Name: appRoleName(a.AppSpec.Name, tenant),
 		},
 		Spec: applicationsv1beta1.AppRoleSpec{
 			ForProvider: applicationsv1beta1.AppRoleParameters_2{

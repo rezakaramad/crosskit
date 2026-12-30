@@ -11,25 +11,20 @@ import (
 	"github.com/rezakaramad/crosskit/modules/composer"
 	groupsv1beta1 "github.com/upbound/provider-azuread/v2/apis/namespaced/groups/v1beta1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
-	"github.com/crossplane/function-sdk-go/resource"
 )
 
 // Group composes the tenant's Entra ID ACL group for one app.
 type Group struct {
 	XComposer
-	app              inputv1beta1.AppConfig
 	ObservedResource *groupsv1beta1.Group
+
+	// AppSpec is the app the group grants the tenant access to.
+	AppSpec inputv1beta1.AppConfig
 }
 
-// groupResourceName is the internal name of an app's group. The RoleAssignment looks the group up by it.
-func groupResourceName(app inputv1beta1.AppConfig, tenant string) resource.Name {
-	return resource.Name(fmt.Sprintf("group-%s-%s", app.Name, tenant))
-}
-
-// NewGroup creates a Group composer and deserializes any observed Group.
-func NewGroup(f XContext, app inputv1beta1.AppConfig) (*Group, error) {
-	resourceName := groupResourceName(app, f.XR.Name)
+// NewGroup creates a Group composer. The group has no dependencies.
+func NewGroup(f XContext, appSpec inputv1beta1.AppConfig) (*Group, error) {
+	resourceName := groupResourceName(appSpec.Name, f.XR.Name)
 	observed, err := composer.ConvertObserved[groupsv1beta1.Group](f.Observed, resourceName)
 	if err != nil {
 		return nil, err
@@ -39,9 +34,9 @@ func NewGroup(f XContext, app inputv1beta1.AppConfig) (*Group, error) {
 		XComposer: XComposer{
 			FunctionContext: f,
 			ResourceName:    resourceName,
-			ConditionType:   app.DisplayName + "GroupReady",
+			ConditionType:   appSpec.DisplayName + "GroupReady",
 		},
-		app:              app,
+		AppSpec:          appSpec,
 		ObservedResource: observed,
 	}, nil
 }
@@ -69,11 +64,11 @@ func (g *Group) createResource() *groupsv1beta1.Group {
 	tenant := g.FunctionContext.XR.GetName()
 	defaults := g.FunctionContext.Defaults
 
-	displayName := fmt.Sprintf("ACL.PLT.%s.Tenant.%s", g.app.DisplayName, pascal(tenant))
+	displayName := fmt.Sprintf("ACL.PLT.%s.Tenant.%s", g.AppSpec.DisplayName, pascal(tenant))
 
 	return &groupsv1beta1.Group{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("acl-plt-%s-tenant-%s", g.app.Name, tenant),
+			Name: groupName(g.AppSpec.Name, tenant),
 		},
 		Spec: groupsv1beta1.GroupSpec{
 			ForProvider: groupsv1beta1.GroupParameters{

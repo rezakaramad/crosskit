@@ -50,7 +50,7 @@ func TestAppRole_createResource(t *testing.T) {
 				t.Errorf("Value = %v, want %q (XR name)", got.Spec.ForProvider.Value, "pillow-factory")
 			}
 			// The RoleAssignment looks the role up by this same UID.
-			wantUID := roleUID(tc.app, "pillow-factory")
+			wantUID := roleUID(tc.app.Name, "pillow-factory")
 			if got.Spec.ForProvider.RoleID == nil || *got.Spec.ForProvider.RoleID != wantUID {
 				t.Errorf("RoleID = %v, want %q", got.Spec.ForProvider.RoleID, wantUID)
 			}

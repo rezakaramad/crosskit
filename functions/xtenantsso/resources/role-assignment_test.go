@@ -45,7 +45,7 @@ func TestRoleAssignment_createResource(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r.Group = &groupsv1beta1.Group{
+			r.ObservedGroup = &groupsv1beta1.Group{
 				Status: groupsv1beta1.GroupStatus{AtProvider: groupsv1beta1.GroupObservation{ObjectID: &tc.groupObjectID}},
 			}
 
@@ -57,8 +57,8 @@ func TestRoleAssignment_createResource(t *testing.T) {
 			if r.GetConditionType() != tc.wantCondition {
 				t.Errorf("condition type = %q, want %q", r.GetConditionType(), tc.wantCondition)
 			}
-			if string(groupResourceName(tc.app, "pillow-factory")) != tc.groupObservedAs {
-				t.Errorf("group lookup name = %q, want %q", groupResourceName(tc.app, "pillow-factory"), tc.groupObservedAs)
+			if string(groupResourceName(tc.app.Name, "pillow-factory")) != tc.groupObservedAs {
+				t.Errorf("group lookup name = %q, want %q", groupResourceName(tc.app.Name, "pillow-factory"), tc.groupObservedAs)
 			}
 			if got.Name != tc.wantName {
 				t.Errorf("metadata.name = %q, want %q", got.Name, tc.wantName)
@@ -70,7 +70,7 @@ func TestRoleAssignment_createResource(t *testing.T) {
 				t.Errorf("PrincipalObjectID = %v, want %q (observed group ObjectID)", got.Spec.ForProvider.PrincipalObjectID, tc.groupObjectID)
 			}
 			// The assignment must use the same UID the AppRole sets as its RoleID.
-			wantUID := roleUID(tc.app, "pillow-factory")
+			wantUID := roleUID(tc.app.Name, "pillow-factory")
 			if got.Spec.ForProvider.AppRoleID == nil || *got.Spec.ForProvider.AppRoleID != wantUID {
 				t.Errorf("AppRoleID = %v, want %q", got.Spec.ForProvider.AppRoleID, wantUID)
 			}
@@ -103,7 +103,7 @@ func TestRoleAssignment_ComposeDesired_NoEnterpriseAppObjectID(t *testing.T) {
 		t.Fatal(err)
 	}
 	groupObjectID := "grafana-group-uuid"
-	r.Group = &groupsv1beta1.Group{
+	r.ObservedGroup = &groupsv1beta1.Group{
 		Status: groupsv1beta1.GroupStatus{AtProvider: groupsv1beta1.GroupObservation{ObjectID: &groupObjectID}},
 	}
 
