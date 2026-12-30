@@ -4,6 +4,8 @@ on:
   push:
     tags:
       - 'functions/*/v[0-9]*'
+  # Run with: gh workflow run publish-functions.yml --ref functions/<name>/v<semver>
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +14,7 @@ permissions:
 jobs:
   fn-build-and-publish:
     name: Build and publish ${{ github.ref_name }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
 
     steps:
       - uses: actions/checkout@v6
@@ -40,7 +42,7 @@ jobs:
           go-version-file: functions/${{ steps.meta.outputs.function }}/go.mod
           cache-dependency-path: functions/${{ steps.meta.outputs.function }}/go.sum
 
-      # Install QEMU emulators so the Docker daemon can build for foreign architectures (e.g. arm64 on amd64).
+      # Install QEMU emulators so the Docker daemon can build for foreign architectures (e.g. amd64 on arm64).
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
