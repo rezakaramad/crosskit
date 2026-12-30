@@ -1,23 +1,23 @@
 # How function-xappregistration works
 
-This is a Crossplane **composition function**: a small gRPC server that Crossplane calls every time it
-reconciles an `XAppRegistration`. It reads the XR, decides which Entra ID resources should exist, and
-answers with that list. It never talks to Azure itself; provider-azuread does that.
+This is a Crossplane **composition function**: a small gRPC server that Crossplane calls every time it reconciles an `XAppRegistration`.
 
-## The concepts in 30 seconds
+It reads the XR, decides which Entra ID resources should exist, and answers with that list. It never talks to Azure itself; **provider-azuread** does that.
+
+## Concepts
 
 | Term | Meaning here |
 | --- | --- |
 | **XR** (composite resource) | The `XAppRegistration` a user writes: display name, redirect URIs, ServiceAccount, roles. |
-| **Composed resource** | A child the function asks for: `Application`, `Principal`, `Secret`, ... |
+| **Composed resource** | A child the function asks for: `Application`, `Principal`, `Secret`, etc. |
 | **Observed** | What exists right now in the cluster, with the provider's status (IDs from Azure). |
 | **Desired** | What the function wants to exist. Crossplane creates, updates or deletes to match it. |
 | **Input** | Per-cluster settings from the Composition: Graph SP ID, Crossplane SP ID, issuer URL, ProviderConfig. |
 | **Composer** | One Go type per child resource. It knows how to build that child and when it is ready. |
 
-The function is **stateless**: every call starts from the XR + observed state and rebuilds the full
-desired list. Anything that needs an ID Azure has not produced yet is simply left out, and the next
-call (a few seconds later) adds it.
+The function is **stateless**: every call starts from the **XR + observed state** and rebuilds the full desired list.
+
+Anything that needs an ID Azure has not produced yet is simply left out, and the next call (a few seconds later) adds it.
 
 ## One call, step by step
 
