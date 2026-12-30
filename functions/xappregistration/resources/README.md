@@ -10,7 +10,8 @@ below is scoped to the XR's name and uses the provider configuration from the in
 | --- | --- | --- |
 | `Application` | `Application` | Creates the app registration with its display name and redirect URIs. |
 | `Principal` | `Principal` | Creates the app's enterprise application; only assigned users can sign in. |
-| `Password` | `Password` | Creates the app's client secret and writes it to a Secret. |
+| `Password` | `Password` | Creates the app's client secret and writes it to a Secret. Not with `spec.serviceAccountName`. |
+| `FederatedIdentityCredential` | `FederatedIdentityCredential` | Only with `spec.serviceAccountName`: trusts that ServiceAccount's token instead of a client secret. |
 | `PermissionGrant` | `PermissionGrant` | Grants admin consent for `openid`, `profile` and `email` on Microsoft Graph. |
 | `ClientIDSecret` | `Secret` | Writes the app's client ID to a Secret. |
 | `AppRole` | `AppRole` | Creates one of the roles in `spec.appRoles`. |
@@ -19,7 +20,7 @@ below is scoped to the XR's name and uses the provider configuration from the in
 ```text
 Application -> Principal -> PermissionGrant
      |              `-----> RoleAssignment   (one per spec.roleAssignments entry)
-     |-> Password
+     |-> Password                    (or FederatedIdentityCredential with spec.serviceAccountName)
      |-> ClientIDSecret
      `-> AppRole                               (one per spec.appRoles entry)
 ```
@@ -34,6 +35,22 @@ without it Entra refuses to add the enterprise application, the password and the
 Only members of an assigned group can sign in, because the enterprise application requires a role
 assignment. `xtenantsso` can add tenant roles and assignments on top, reading the app's IDs from this
 XR's status.
+
+## Client secret or ServiceAccount
+
+By default the app gets a client secret (`Password`). With `spec.serviceAccountName`, it gets a federated
+identity credential instead, and no secret exists:
+
+| Field | Value |
+| --- | --- |
+| `issuer` | `clusterIssuerURL` from the input: this cluster's ServiceAccount token issuer, which Entra ID must be able to fetch keys from. |
+| `subject` | `system:serviceaccount:{XR namespace}:{serviceAccountName}` |
+| `audiences` | `api://AzureADTokenExchange` |
+
+The workload then sends a projected token of that ServiceAccount (audience `api://AzureADTokenExchange`)
+where it would send the client secret, for example oauth2-proxy with `--entra-id-federated-token-auth`
+and `AZURE_FEDERATED_TOKEN_FILE`. The function fails with a fatal result if an XR sets
+`serviceAccountName` and the input has no `clusterIssuerURL`.
 
 ## Status
 
@@ -53,12 +70,13 @@ The app reads its client credentials from two Secrets in the XR's namespace. The
 | Secret | Default name | With `writeConnectionSecretToRef.name: N` | Key | Written by |
 | --- | --- | --- | --- | --- |
 | Client ID | `client-id-{name}` | `N-client-id` | `client-id` | The function, from the Application's observed client ID. |
-| Client secret | `client-secret-{name}` | `N` | `attribute.value` | The provider, as the Password's connection secret. |
+| Client secret | `client-secret-{name}` | `N` | `attribute.value` | The provider, as the Password's connection secret. Not with `serviceAccountName`. |
 
 ## Generated names
 
 Kubernetes names and internal Crossplane composition names are `{kind}-{name}`, where `{name}` is the
-XR's name: `application-{name}`, `principal-{name}`, `password-{name}` and `permission-grant-{name}`.
+XR's name: `application-{name}`, `principal-{name}`, `password-{name}`, `federated-identity-credential-{name}`
+and `permission-grant-{name}`.
 Roles are `app-role-{name}-{value}`, and role assignments `roleassignment-{name}-{hash}`, where the hash
 is taken from the role and the group, so every assignment gets its own name.
 

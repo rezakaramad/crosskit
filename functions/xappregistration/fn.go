@@ -45,7 +45,7 @@ func init() {
 }
 
 // buildComposers constructs the composers for the app registration, its enterprise
-// application, client secret, consent, client ID Secret, roles and role assignments.
+// application, credential, consent, client ID Secret, roles and role assignments.
 func buildComposers(fnContext resources.XContext) ([]composer.ComposableResource, error) {
 	application, err := resources.NewApplication(fnContext)
 	if err != nil {
@@ -57,9 +57,18 @@ func buildComposers(fnContext resources.XContext) ([]composer.ComposableResource
 		return nil, errors.Wrap(err, "cannot create Principal")
 	}
 
-	password, err := resources.NewPassword(fnContext)
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot create Password")
+	// An app that signs in as a ServiceAccount gets a federated identity credential instead of a client secret.
+	var credential composer.ComposableResource
+	if fnContext.XR.Spec.ServiceAccountName != "" {
+		credential, err = resources.NewFederatedIdentityCredential(fnContext)
+		if err != nil {
+			return nil, errors.Wrap(err, "cannot create FederatedIdentityCredential")
+		}
+	} else {
+		credential, err = resources.NewPassword(fnContext)
+		if err != nil {
+			return nil, errors.Wrap(err, "cannot create Password")
+		}
 	}
 
 	grant, err := resources.NewPermissionGrant(fnContext)
@@ -73,7 +82,7 @@ func buildComposers(fnContext resources.XContext) ([]composer.ComposableResource
 	}
 
 	composers := []composer.ComposableResource{
-		application, principal, password, grant, clientID,
+		application, principal, credential, grant, clientID,
 	}
 
 	for _, r := range fnContext.XR.Spec.AppRoles {

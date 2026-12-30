@@ -28,6 +28,11 @@ spec:
               may reject unrecognized values.
               More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
             type: string
+          clusterIssuerURL:
+            description: |-
+              ClusterIssuerURL is the ServiceAccount token issuer of this cluster. Entra ID trusts tokens from it for
+              XRs that set serviceAccountName; required by them.
+            type: string
           crossplaneServicePrincipalID:
             description: |-
               CrossplaneServicePrincipalID is the object ID of Crossplane's service principal. It is set as owner

@@ -21,6 +21,9 @@ spec:
         # The ObjectID of Crossplane's service principal, set as owner of every app it creates.
         crossplaneServicePrincipalID: 00000000-0000-0000-0000-000000000000
 
+        # This cluster's ServiceAccount token issuer. Required by XRs that set serviceAccountName.
+        clusterIssuerURL: https://issuer.example.com/management
+
         # The provider config all resources should reference.
         providerConfigRef:
           name: azuread

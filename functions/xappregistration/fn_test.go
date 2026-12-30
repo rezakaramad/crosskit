@@ -210,3 +210,84 @@ func TestRunFunction_RolesAndAssignments(t *testing.T) {
 		})
 	}
 }
+
+// withServiceAccount makes the XR sign in as a ServiceAccount and gives the input the cluster's issuer.
+func withServiceAccount(req *fnv1.RunFunctionRequest, issuer string) *fnv1.RunFunctionRequest {
+	req.Observed.Composite.Resource = resource.MustStructJSON(`{
+		"apiVersion": "idp.rezakara.demo/v1beta1",
+		"kind": "XAppRegistration",
+		"metadata": {"name": "grafana-pillow-factory", "namespace": "observability"},
+		"spec": {
+			"displayName": "Grafana (pillow-factory)",
+			"redirectURIs": ["https://pillow-factory.grafana.example.com/oauth2/callback"],
+			"serviceAccountName": "grafana-pillow-factory-sa"
+		}
+	}`)
+	req.Input = resource.MustStructJSON(`{
+		"apiVersion": "defaults.fn.crossplane.io/v1beta1",
+		"kind": "Input",
+		"msGraphObjectID": "msgraph-sp-uuid",
+		"crossplaneServicePrincipalID": "crossplane-sp-uuid",
+		"clusterIssuerURL": "` + issuer + `",
+		"providerConfigRef": {"name": "azuread-pc", "kind": "ProviderConfig"}
+	}`)
+	return req
+}
+
+// An app that signs in as a ServiceAccount gets a federated identity credential and no client secret.
+func TestRunFunction_ServiceAccount(t *testing.T) {
+	cases := map[string]struct {
+		reason    string
+		req       *fnv1.RunFunctionRequest
+		want      []string
+		wantFatal bool
+	}{
+		"ComposesFederatedCredentialInsteadOfPassword": {
+			reason: "With serviceAccountName, the Password is replaced by a FederatedIdentityCredential",
+			req:    withServiceAccount(withObservedApplication(input()), "https://issuer.example.com/management"),
+			want: []string{
+				"application-grafana-pillow-factory", "principal-grafana-pillow-factory",
+				"federated-identity-credential-grafana-pillow-factory", "client-id-grafana-pillow-factory",
+			},
+		},
+		"FatalWithoutIssuer": {
+			reason:    "Without clusterIssuerURL the function cannot build the credential and must not change anything",
+			req:       withServiceAccount(withObservedApplication(input()), ""),
+			wantFatal: true,
+		},
+	}
+
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := &Function{log: logging.NewNopLogger()}
+			rsp, err := f.RunFunction(context.Background(), tc.req)
+			if err != nil {
+				t.Fatalf("%s\nRunFunction() error: %v", tc.reason, err)
+			}
+
+			gotFatal := false
+			for _, r := range rsp.GetResults() {
+				if r.GetSeverity() == fnv1.Severity_SEVERITY_FATAL {
+					gotFatal = true
+				}
+			}
+			if gotFatal != tc.wantFatal {
+				t.Fatalf("%s\nfatal result = %v, want %v", tc.reason, gotFatal, tc.wantFatal)
+			}
+			if tc.wantFatal {
+				return
+			}
+
+			var got []string
+			for k := range rsp.GetDesired().GetResources() {
+				got = append(got, k)
+			}
+			sort.Strings(got)
+			want := append([]string(nil), tc.want...)
+			sort.Strings(want)
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Errorf("%s\ndesired resources -want +got:\n%s", tc.reason, diff)
+			}
+		})
+	}
+}
