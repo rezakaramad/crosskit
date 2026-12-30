@@ -38,19 +38,16 @@ func TestRoleUID(t *testing.T) {
 
 func TestSecretNames(t *testing.T) {
 	cases := map[string]struct {
-		ref              *xappregistrationv1beta1.SecretReference
-		wantClientSecret string
-		wantClientID     string
+		ref          *xappregistrationv1beta1.SecretReference
+		wantClientID string
 	}{
 		"Default": {
-			ref:              nil,
-			wantClientSecret: "client-secret-grafana-pillow-factory",
-			wantClientID:     "client-id-grafana-pillow-factory",
+			ref:          nil,
+			wantClientID: "client-id-grafana-pillow-factory",
 		},
 		"FromRef": {
-			ref:              &xappregistrationv1beta1.SecretReference{Name: "grafana-oidc"},
-			wantClientSecret: "grafana-oidc",
-			wantClientID:     "grafana-oidc-client-id",
+			ref:          &xappregistrationv1beta1.SecretReference{Name: "grafana-oidc"},
+			wantClientID: "grafana-oidc",
 		},
 	}
 
@@ -59,9 +56,6 @@ func TestSecretNames(t *testing.T) {
 			xr := &xappregistrationv1beta1.XAppRegistration{
 				ObjectMeta: metav1.ObjectMeta{Name: "grafana-pillow-factory"},
 				Spec:       xappregistrationv1beta1.XAppRegistrationSpec{WriteConnectionSecretToRef: tc.ref},
-			}
-			if got := clientSecretName(xr); got != tc.wantClientSecret {
-				t.Errorf("clientSecretName = %q, want %q", got, tc.wantClientSecret)
 			}
 			if got := clientIDSecretName(xr); got != tc.wantClientID {
 				t.Errorf("clientIDSecretName = %q, want %q", got, tc.wantClientID)

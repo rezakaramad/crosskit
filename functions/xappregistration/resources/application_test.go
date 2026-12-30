@@ -32,7 +32,7 @@ func TestApplication_createResource(t *testing.T) {
 	if got.Spec.ForProvider.Web == nil || len(got.Spec.ForProvider.Web.RedirectUris) != 1 {
 		t.Fatalf("Web.RedirectUris = %v, want exactly one", got.Spec.ForProvider.Web)
 	}
-	if want := "https://pillow-factory.grafana.example.com/login/azuread"; *got.Spec.ForProvider.Web.RedirectUris[0] != want {
+	if want := "https://pillow-factory.grafana.example.com/oauth2/callback"; *got.Spec.ForProvider.Web.RedirectUris[0] != want {
 		t.Errorf("RedirectUris[0] = %q, want %q", *got.Spec.ForProvider.Web.RedirectUris[0], want)
 	}
 	if got.Spec.ProviderConfigReference == nil || got.Spec.ProviderConfigReference.Name != "azuread-pc" {

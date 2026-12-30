@@ -30,8 +30,9 @@ spec:
             type: string
           clusterIssuerURL:
             description: |-
-              ClusterIssuerURL is the ServiceAccount token issuer of this cluster. Entra ID trusts tokens from it for
-              XRs that set serviceAccountName; required by them.
+              ClusterIssuerURL is the ServiceAccount token issuer of this cluster. Entra ID trusts the apps'
+              ServiceAccount tokens from it.
+            minLength: 1
             type: string
           crossplaneServicePrincipalID:
             description: |-
@@ -72,6 +73,7 @@ spec:
             - name
             type: object
         required:
+        - clusterIssuerURL
         - crossplaneServicePrincipalID
         - msGraphObjectID
         - providerConfigRef

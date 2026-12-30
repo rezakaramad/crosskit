@@ -57,18 +57,10 @@ func buildComposers(fnContext resources.XContext) ([]composer.ComposableResource
 		return nil, errors.Wrap(err, "cannot create Principal")
 	}
 
-	// An app that signs in as a ServiceAccount gets a federated identity credential instead of a client secret.
-	var credential composer.ComposableResource
-	if fnContext.XR.Spec.ServiceAccountName != "" {
-		credential, err = resources.NewFederatedIdentityCredential(fnContext)
-		if err != nil {
-			return nil, errors.Wrap(err, "cannot create FederatedIdentityCredential")
-		}
-	} else {
-		credential, err = resources.NewPassword(fnContext)
-		if err != nil {
-			return nil, errors.Wrap(err, "cannot create Password")
-		}
+	// The app signs in as a ServiceAccount, trusted through a federated identity credential; it has no client secret.
+	credential, err := resources.NewFederatedIdentityCredential(fnContext)
+	if err != nil {
+		return nil, errors.Wrap(err, "cannot create FederatedIdentityCredential")
 	}
 
 	grant, err := resources.NewPermissionGrant(fnContext)

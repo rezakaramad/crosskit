@@ -27,18 +27,10 @@ func applicationProviderID(objectID string) string {
 	return "/applications/" + objectID
 }
 
-// clientSecretName is the name of the Secret holding the client secret.
-func clientSecretName(xr *xappregistrationv1beta1.XAppRegistration) string {
-	if ref := xr.Spec.WriteConnectionSecretToRef; ref != nil {
-		return ref.Name
-	}
-	return fmt.Sprintf("client-secret-%s", xr.GetName())
-}
-
 // clientIDSecretName is the name of the Secret holding the client ID.
 func clientIDSecretName(xr *xappregistrationv1beta1.XAppRegistration) string {
 	if ref := xr.Spec.WriteConnectionSecretToRef; ref != nil {
-		return ref.Name + "-client-id"
+		return ref.Name
 	}
 	return fmt.Sprintf("client-id-%s", xr.GetName())
 }

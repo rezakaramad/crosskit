@@ -24,10 +24,11 @@ func input() *fnv1.RunFunctionRequest {
 				Resource: resource.MustStructJSON(`{
 					"apiVersion": "idp.rezakara.demo/v1beta1",
 					"kind": "XAppRegistration",
-					"metadata": {"name": "grafana-pillow-factory"},
+					"metadata": {"name": "grafana-pillow-factory", "namespace": "observability"},
 					"spec": {
 						"displayName": "Grafana (pillow-factory)",
-						"redirectURIs": ["https://pillow-factory.grafana.example.com/login/azuread"]
+						"redirectURIs": ["https://pillow-factory.grafana.example.com/oauth2/callback"],
+						"serviceAccountName": "grafana-pillow-factory-sa"
 					}
 				}`),
 			},
@@ -37,6 +38,7 @@ func input() *fnv1.RunFunctionRequest {
 			"kind": "Input",
 			"msGraphObjectID": "msgraph-sp-uuid",
 			"crossplaneServicePrincipalID": "crossplane-sp-uuid",
+			"clusterIssuerURL": "https://issuer.example.com/management",
 			"providerConfigRef": {"name": "azuread-pc", "kind": "ProviderConfig"}
 		}`),
 	}
@@ -80,11 +82,11 @@ func TestRunFunction(t *testing.T) {
 			wantStatus: map[string]any{},
 		},
 		"ComposesApplicationDependentsOnceApplicationHasIDs": {
-			reason: "Principal, Password and client ID Secret are composed once the Application has its IDs",
+			reason: "Principal, FederatedIdentityCredential and client ID Secret are composed once the Application has its IDs",
 			req:    withObservedApplication(input()),
 			want: []string{
 				"application-grafana-pillow-factory", "principal-grafana-pillow-factory",
-				"password-grafana-pillow-factory", "client-id-grafana-pillow-factory",
+				"federated-identity-credential-grafana-pillow-factory", "client-id-grafana-pillow-factory",
 			},
 			wantStatus: map[string]any{
 				"applicationObjectID": "11111111-1111-1111-1111-111111111111",
@@ -96,7 +98,7 @@ func TestRunFunction(t *testing.T) {
 			req:    withObservedPrincipal(withObservedApplication(input())),
 			want: []string{
 				"application-grafana-pillow-factory", "principal-grafana-pillow-factory",
-				"password-grafana-pillow-factory", "client-id-grafana-pillow-factory",
+				"federated-identity-credential-grafana-pillow-factory", "client-id-grafana-pillow-factory",
 				"permission-grant-grafana-pillow-factory",
 			},
 			wantStatus: map[string]any{
@@ -149,10 +151,11 @@ func withRoles(req *fnv1.RunFunctionRequest) *fnv1.RunFunctionRequest {
 	req.Observed.Composite.Resource = resource.MustStructJSON(`{
 		"apiVersion": "idp.rezakara.demo/v1beta1",
 		"kind": "XAppRegistration",
-		"metadata": {"name": "grafana-pillow-factory"},
+		"metadata": {"name": "grafana-pillow-factory", "namespace": "observability"},
 		"spec": {
 			"displayName": "Grafana (pillow-factory)",
-			"redirectURIs": ["https://pillow-factory.grafana.example.com/login/azuread"],
+			"redirectURIs": ["https://pillow-factory.grafana.example.com/oauth2/callback"],
+			"serviceAccountName": "grafana-pillow-factory-sa",
 			"appRoles": [{"value": "Admin", "displayName": "Grafana Admin", "description": "Full access."}],
 			"roleAssignments": [{"role": "Admin", "groupObjectID": "44444444-4444-4444-4444-444444444444"}]
 		}
@@ -211,83 +214,27 @@ func TestRunFunction_RolesAndAssignments(t *testing.T) {
 	}
 }
 
-// withServiceAccount makes the XR sign in as a ServiceAccount and gives the input the cluster's issuer.
-func withServiceAccount(req *fnv1.RunFunctionRequest, issuer string) *fnv1.RunFunctionRequest {
-	req.Observed.Composite.Resource = resource.MustStructJSON(`{
-		"apiVersion": "idp.rezakara.demo/v1beta1",
-		"kind": "XAppRegistration",
-		"metadata": {"name": "grafana-pillow-factory", "namespace": "observability"},
-		"spec": {
-			"displayName": "Grafana (pillow-factory)",
-			"redirectURIs": ["https://pillow-factory.grafana.example.com/oauth2/callback"],
-			"serviceAccountName": "grafana-pillow-factory-sa"
-		}
-	}`)
+// Without the cluster's issuer the function cannot build the credential and must not change anything.
+func TestRunFunction_FatalWithoutIssuer(t *testing.T) {
+	req := withObservedApplication(input())
 	req.Input = resource.MustStructJSON(`{
 		"apiVersion": "defaults.fn.crossplane.io/v1beta1",
 		"kind": "Input",
 		"msGraphObjectID": "msgraph-sp-uuid",
 		"crossplaneServicePrincipalID": "crossplane-sp-uuid",
-		"clusterIssuerURL": "` + issuer + `",
 		"providerConfigRef": {"name": "azuread-pc", "kind": "ProviderConfig"}
 	}`)
-	return req
-}
 
-// An app that signs in as a ServiceAccount gets a federated identity credential and no client secret.
-func TestRunFunction_ServiceAccount(t *testing.T) {
-	cases := map[string]struct {
-		reason    string
-		req       *fnv1.RunFunctionRequest
-		want      []string
-		wantFatal bool
-	}{
-		"ComposesFederatedCredentialInsteadOfPassword": {
-			reason: "With serviceAccountName, the Password is replaced by a FederatedIdentityCredential",
-			req:    withServiceAccount(withObservedApplication(input()), "https://issuer.example.com/management"),
-			want: []string{
-				"application-grafana-pillow-factory", "principal-grafana-pillow-factory",
-				"federated-identity-credential-grafana-pillow-factory", "client-id-grafana-pillow-factory",
-			},
-		},
-		"FatalWithoutIssuer": {
-			reason:    "Without clusterIssuerURL the function cannot build the credential and must not change anything",
-			req:       withServiceAccount(withObservedApplication(input()), ""),
-			wantFatal: true,
-		},
+	f := &Function{log: logging.NewNopLogger()}
+	rsp, err := f.RunFunction(context.Background(), req)
+	if err != nil {
+		t.Fatalf("RunFunction() error: %v", err)
 	}
 
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			f := &Function{log: logging.NewNopLogger()}
-			rsp, err := f.RunFunction(context.Background(), tc.req)
-			if err != nil {
-				t.Fatalf("%s\nRunFunction() error: %v", tc.reason, err)
-			}
-
-			gotFatal := false
-			for _, r := range rsp.GetResults() {
-				if r.GetSeverity() == fnv1.Severity_SEVERITY_FATAL {
-					gotFatal = true
-				}
-			}
-			if gotFatal != tc.wantFatal {
-				t.Fatalf("%s\nfatal result = %v, want %v", tc.reason, gotFatal, tc.wantFatal)
-			}
-			if tc.wantFatal {
-				return
-			}
-
-			var got []string
-			for k := range rsp.GetDesired().GetResources() {
-				got = append(got, k)
-			}
-			sort.Strings(got)
-			want := append([]string(nil), tc.want...)
-			sort.Strings(want)
-			if diff := cmp.Diff(want, got); diff != "" {
-				t.Errorf("%s\ndesired resources -want +got:\n%s", tc.reason, diff)
-			}
-		})
+	for _, r := range rsp.GetResults() {
+		if r.GetSeverity() == fnv1.Severity_SEVERITY_FATAL {
+			return
+		}
 	}
+	t.Errorf("want a fatal result without clusterIssuerURL, got %v", rsp.GetResults())
 }

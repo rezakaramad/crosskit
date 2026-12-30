@@ -26,10 +26,10 @@ type Input struct {
 	// +kubebuilder:validation:MinLength=1
 	CrossplaneServicePrincipalID string `json:"crossplaneServicePrincipalID"`
 
-	// ClusterIssuerURL is the ServiceAccount token issuer of this cluster. Entra ID trusts tokens from it for
-	// XRs that set serviceAccountName; required by them.
-	// +optional
-	ClusterIssuerURL string `json:"clusterIssuerURL,omitempty"`
+	// ClusterIssuerURL is the ServiceAccount token issuer of this cluster. Entra ID trusts the apps'
+	// ServiceAccount tokens from it.
+	// +kubebuilder:validation:MinLength=1
+	ClusterIssuerURL string `json:"clusterIssuerURL"`
 
 	// ProviderConfigRef references the AzureAD ProviderConfig to use.
 	ProviderConfigRef ProviderConfigRef `json:"providerConfigRef"`

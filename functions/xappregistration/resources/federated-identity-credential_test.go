@@ -7,17 +7,8 @@ import (
 	applicationsv1beta1 "github.com/upbound/provider-azuread/v2/apis/namespaced/applications/v1beta1"
 )
 
-// testFederatedXContext is testXContext for an app that signs in as a ServiceAccount.
-func testFederatedXContext() XContext {
-	f := testXContext()
-	f.XR.Namespace = "observability"
-	f.XR.Spec.ServiceAccountName = "grafana-pillow-factory-sa"
-	f.Defaults.ClusterIssuerURL = "https://issuer.example.com/management"
-	return f
-}
-
 func TestFederatedIdentityCredential_createResource(t *testing.T) {
-	r, err := NewFederatedIdentityCredential(testFederatedXContext())
+	r, err := NewFederatedIdentityCredential(testXContext())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +38,7 @@ func TestFederatedIdentityCredential_createResource(t *testing.T) {
 }
 
 func TestNewFederatedIdentityCredential_RequiresIssuer(t *testing.T) {
-	f := testFederatedXContext()
+	f := testXContext()
 	f.Defaults.ClusterIssuerURL = ""
 
 	if _, err := NewFederatedIdentityCredential(f); err == nil {
@@ -58,7 +49,7 @@ func TestNewFederatedIdentityCredential_RequiresIssuer(t *testing.T) {
 // When the Application hasn't surfaced its ObjectID yet, the composer must skip composition
 // instead of building a credential for a dangling application.
 func TestFederatedIdentityCredential_ComposeDesired_NoObservedApplication(t *testing.T) {
-	r, err := NewFederatedIdentityCredential(testFederatedXContext())
+	r, err := NewFederatedIdentityCredential(testXContext())
 	if err != nil {
 		t.Fatal(err)
 	}

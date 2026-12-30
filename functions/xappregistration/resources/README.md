@@ -10,8 +10,7 @@ below is scoped to the XR's name and uses the provider configuration from the in
 | --- | --- | --- |
 | `Application` | `Application` | Creates the app registration with its display name and redirect URIs. |
 | `Principal` | `Principal` | Creates the app's enterprise application; only assigned users can sign in. |
-| `Password` | `Password` | Creates the app's client secret and writes it to a Secret. Not with `spec.serviceAccountName`. |
-| `FederatedIdentityCredential` | `FederatedIdentityCredential` | Only with `spec.serviceAccountName`: trusts that ServiceAccount's token instead of a client secret. |
+| `FederatedIdentityCredential` | `FederatedIdentityCredential` | Trusts the token of `spec.serviceAccountName`; the app has no client secret. |
 | `PermissionGrant` | `PermissionGrant` | Grants admin consent for `openid`, `profile` and `email` on Microsoft Graph. |
 | `ClientIDSecret` | `Secret` | Writes the app's client ID to a Secret. |
 | `AppRole` | `AppRole` | Creates one of the roles in `spec.appRoles`. |
@@ -20,7 +19,7 @@ below is scoped to the XR's name and uses the provider configuration from the in
 ```text
 Application -> Principal -> PermissionGrant
      |              `-----> RoleAssignment   (one per spec.roleAssignments entry)
-     |-> Password                    (or FederatedIdentityCredential with spec.serviceAccountName)
+     |-> FederatedIdentityCredential
      |-> ClientIDSecret
      `-> AppRole                               (one per spec.appRoles entry)
 ```
@@ -30,16 +29,16 @@ until that resource has been reconciled and its ID is available; a later reconci
 
 The Application and the Principal are owned by Crossplane's service principal
 (`crossplaneServicePrincipalID` in the input). Crossplane holds `Application.ReadWrite.OwnedBy`, so
-without it Entra refuses to add the enterprise application, the password and the roles.
+without it Entra refuses to add the enterprise application, the federated credential and the roles.
 
 Only members of an assigned group can sign in, because the enterprise application requires a role
 assignment. `xtenantsso` can add tenant roles and assignments on top, reading the app's IDs from this
 XR's status.
 
-## Client secret or ServiceAccount
+## ServiceAccount sign-in
 
-By default the app gets a client secret (`Password`). With `spec.serviceAccountName`, it gets a federated
-identity credential instead, and no secret exists:
+The app has no client secret. It signs in as `spec.serviceAccountName` through a federated identity
+credential:
 
 | Field | Value |
 | --- | --- |
@@ -48,9 +47,11 @@ identity credential instead, and no secret exists:
 | `audiences` | `api://AzureADTokenExchange` |
 
 The workload then sends a projected token of that ServiceAccount (audience `api://AzureADTokenExchange`)
-where it would send the client secret, for example oauth2-proxy with `--entra-id-federated-token-auth`
-and `AZURE_FEDERATED_TOKEN_FILE`. The function fails with a fatal result if an XR sets
-`serviceAccountName` and the input has no `clusterIssuerURL`.
+as its client assertion, for example oauth2-proxy with `--entra-id-federated-token-auth`
+and `AZURE_FEDERATED_TOKEN_FILE`. The function fails with a fatal result if the input has no
+`clusterIssuerURL`.
+
+Client secrets are not supported. If they are needed again, they are added back as a separate option.
 
 ## Status
 
@@ -64,18 +65,17 @@ The XR reports the app's IDs once the provider has surfaced them:
 
 ## Secrets
 
-The app reads its client credentials from two Secrets in the XR's namespace. Their names come from
+The app reads its client ID from a Secret in the XR's namespace, named
 `spec.writeConnectionSecretToRef.name` when set:
 
 | Secret | Default name | With `writeConnectionSecretToRef.name: N` | Key | Written by |
 | --- | --- | --- | --- | --- |
-| Client ID | `client-id-{name}` | `N-client-id` | `client-id` | The function, from the Application's observed client ID. |
-| Client secret | `client-secret-{name}` | `N` | `attribute.value` | The provider, as the Password's connection secret. Not with `serviceAccountName`. |
+| Client ID | `client-id-{name}` | `N` | `client-id` | The function, from the Application's observed client ID. |
 
 ## Generated names
 
 Kubernetes names and internal Crossplane composition names are `{kind}-{name}`, where `{name}` is the
-XR's name: `application-{name}`, `principal-{name}`, `password-{name}`, `federated-identity-credential-{name}`
+XR's name: `application-{name}`, `principal-{name}`, `federated-identity-credential-{name}`
 and `permission-grant-{name}`.
 Roles are `app-role-{name}-{value}`, and role assignments `roleassignment-{name}-{hash}`, where the hash
 is taken from the role and the group, so every assignment gets its own name.

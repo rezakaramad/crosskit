@@ -28,7 +28,7 @@ type FederatedIdentityCredential struct {
 // observed Application, whose object ID identifies the app registration the credential belongs to.
 func NewFederatedIdentityCredential(f XContext) (*FederatedIdentityCredential, error) {
 	if f.Defaults.ClusterIssuerURL == "" {
-		return nil, errors.New("input clusterIssuerURL is required when serviceAccountName is set")
+		return nil, errors.New("input clusterIssuerURL is required")
 	}
 
 	resourceName := resource.Name(fmt.Sprintf("federated-identity-credential-%s", f.XR.Name))

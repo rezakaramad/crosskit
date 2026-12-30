@@ -12,15 +12,17 @@ import (
 
 func testXContext() XContext {
 	xr := &xappregistrationv1beta1.XAppRegistration{
-		ObjectMeta: metav1.ObjectMeta{Name: "grafana-pillow-factory"},
+		ObjectMeta: metav1.ObjectMeta{Name: "grafana-pillow-factory", Namespace: "observability"},
 		Spec: xappregistrationv1beta1.XAppRegistrationSpec{
-			DisplayName:  "Grafana (pillow-factory)",
-			RedirectURIs: []string{"https://pillow-factory.grafana.example.com/login/azuread"},
+			DisplayName:        "Grafana (pillow-factory)",
+			RedirectURIs:       []string{"https://pillow-factory.grafana.example.com/oauth2/callback"},
+			ServiceAccountName: "grafana-pillow-factory-sa",
 		},
 	}
 	d := &inputv1beta1.Input{
 		MsGraphObjectID:              "msgraph-sp-uuid",
 		CrossplaneServicePrincipalID: "crossplane-sp-uuid",
+		ClusterIssuerURL:             "https://issuer.example.com/management",
 		ProviderConfigRef:            inputv1beta1.ProviderConfigRef{Name: "azuread-pc", Kind: "ProviderConfig"},
 	}
 	return XContext{XR: xr, Defaults: d}

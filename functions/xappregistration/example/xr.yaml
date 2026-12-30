@@ -3,10 +3,12 @@ apiVersion: idp.rezakara.demo/v1beta1
 kind: XAppRegistration
 metadata:
   name: grafana-pillow-factory
+  namespace: observability
 spec:
   displayName: Grafana (pillow-factory)
+  serviceAccountName: grafana-pillow-factory-sa
   redirectURIs:
-    - https://pillow-factory.grafana.example.com/login/azuread
+    - https://pillow-factory.grafana.example.com/oauth2/callback
   appRoles:
     - value: Admin
       displayName: Grafana Admin
