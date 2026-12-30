@@ -3,8 +3,6 @@
 package resources
 
 import (
-	"fmt"
-
 	commonv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
 	commonv2 "github.com/crossplane/crossplane-runtime/v2/apis/common/v2"
 	"github.com/rezakaramad/crosskit/modules/composer"
@@ -18,7 +16,7 @@ type Application struct {
 	ObservedResource *applicationsv1beta1.Application
 }
 
-// NewApplication creates an Application composer and deserializes any observed Application.
+// NewApplication creates an Application composer. The Application has no dependencies.
 func NewApplication(f XContext) (*Application, error) {
 	resourceName := applicationResourceName(f.XR.Name)
 	observed, err := composer.ConvertObserved[applicationsv1beta1.Application](f.Observed, resourceName)
@@ -66,7 +64,7 @@ func (a *Application) createResource() *applicationsv1beta1.Application {
 
 	return &applicationsv1beta1.Application{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("application-%s", xr.GetName()),
+			Name: string(applicationResourceName(xr.GetName())),
 		},
 		Spec: applicationsv1beta1.ApplicationSpec{
 			ForProvider: applicationsv1beta1.ApplicationParameters{

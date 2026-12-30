@@ -47,6 +47,7 @@ func init() {
 // buildComposers constructs the composers for the app registration, its enterprise
 // application, credential, consent, client ID Secret, roles and role assignments.
 func buildComposers(fnContext resources.XContext) ([]composer.ComposableResource, error) {
+	// Each resources.New... prepares a composer with what its resource needs; nothing is built yet.
 	application, err := resources.NewApplication(fnContext)
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot create Application")
@@ -210,6 +211,13 @@ func (f *Function) RunFunction(
 		return rsp, nil
 	}
 
+	// We need to get the desired composite resource first, so we can set its status.
+	dxr, err := request.GetDesiredCompositeResource(req)
+	if err != nil {
+		response.Fatal(rsp, errors.Wrapf(err, "cannot get desired composite resource from %T", req))
+		return rsp, nil
+	}
+
 	// Report the app's IDs on the XR, so other XRs can refer to the app.
 	status, err := resources.Status(fnContext)
 	if err != nil {
@@ -217,19 +225,10 @@ func (f *Function) RunFunction(
 		return rsp, nil
 	}
 
-	dxr, err := request.GetDesiredCompositeResource(req)
-	if err != nil {
-		response.Fatal(rsp, errors.Wrapf(err, "cannot get desired composite resource from %T", req))
-		return rsp, nil
-	}
-
-	statusObj, err := runtime.DefaultUnstructuredConverter.ToUnstructured(&status)
-	if err != nil {
-		response.Fatal(rsp, errors.Wrap(err, "cannot convert status"))
-		return rsp, nil
-	}
-
-	if err := dxr.Resource.SetValue("status", statusObj); err != nil {
+	// Write the status back to the desired composite resource.
+	// It will put the Entra app's IDs into the status of the desired composite resource.
+	// So later, other XRs can refer to the app by looking at the status of this XR.
+	if err := dxr.Resource.SetValue("status", status); err != nil {
 		response.Fatal(rsp, errors.Wrap(err, "cannot set status"))
 		return rsp, nil
 	}

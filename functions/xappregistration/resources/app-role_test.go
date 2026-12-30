@@ -19,7 +19,7 @@ func TestAppRole_createResource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Application = observedApplication()
+	r.ObservedApplication = observedApplication()
 
 	got := r.createResource()
 

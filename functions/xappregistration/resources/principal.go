@@ -1,8 +1,6 @@
 package resources
 
 import (
-	"fmt"
-
 	commonv1 "github.com/crossplane/crossplane-runtime/v2/apis/common/v1"
 	commonv2 "github.com/crossplane/crossplane-runtime/v2/apis/common/v2"
 	"github.com/rezakaramad/crosskit/modules/composer"
@@ -15,7 +13,8 @@ import (
 type Principal struct {
 	XComposer
 	ObservedResource *serviceprincipalsv1beta1.Principal
-	Application      *applicationsv1beta1.Application
+	// ObservedApplication is the app registration the enterprise application is created for; its client ID is needed first.
+	ObservedApplication *applicationsv1beta1.Application
 }
 
 // NewPrincipal creates a Principal composer. It also looks up the observed
@@ -38,15 +37,15 @@ func NewPrincipal(f XContext) (*Principal, error) {
 			ResourceName:    resourceName,
 			ConditionType:   "PrincipalReady",
 		},
-		ObservedResource: observed,
-		Application:      application,
+		ObservedResource:    observed,
+		ObservedApplication: application,
 	}, nil
 }
 
 // ComposeDesiredResource builds the desired Principal. It returns nil until the
 // Application has surfaced its client ID; a later reconcile composes the principal.
 func (p *Principal) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if p.Application == nil || p.Application.Status.AtProvider.ClientID == nil {
+	if p.ObservedApplication == nil || p.ObservedApplication.Status.AtProvider.ClientID == nil {
 		return nil, nil
 	}
 	return p.ComposeDesiredResourceFrom(p.createResource())
@@ -72,11 +71,11 @@ func (p *Principal) createResource() *serviceprincipalsv1beta1.Principal {
 
 	return &serviceprincipalsv1beta1.Principal{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: fmt.Sprintf("principal-%s", name),
+			Name: string(principalResourceName(name)),
 		},
 		Spec: serviceprincipalsv1beta1.PrincipalSpec{
 			ForProvider: serviceprincipalsv1beta1.PrincipalParameters{
-				ClientID: p.Application.Status.AtProvider.ClientID,
+				ClientID: p.ObservedApplication.Status.AtProvider.ClientID,
 				// Only users assigned one of the app's roles can sign in.
 				AppRoleAssignmentRequired: new(true),
 				Owners: []*string{

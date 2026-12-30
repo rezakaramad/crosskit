@@ -15,15 +15,18 @@ import (
 // RoleAssignment gives one of the app's roles to an Entra ID group on the app's enterprise application.
 type RoleAssignment struct {
 	XComposer
-	assignment       xappregistrationv1beta1.RoleAssignment
 	ObservedResource *appv1beta1.RoleAssignment
-	Principal        *serviceprincipalsv1beta1.Principal
+
+	// AssignmentSpec is the desired role assignment from the XR's spec.
+	AssignmentSpec xappregistrationv1beta1.RoleAssignment
+	// ObservedPrincipal is the service principal the role is assigned on; its object ID is needed first.
+	ObservedPrincipal *serviceprincipalsv1beta1.Principal
 }
 
 // NewRoleAssignment creates a RoleAssignment composer. It also looks up the observed
 // Principal, whose object ID is the resource the role is assigned on.
-func NewRoleAssignment(f XContext, assignment xappregistrationv1beta1.RoleAssignment) (*RoleAssignment, error) {
-	resourceName := resource.Name(roleAssignmentName(f.XR.Name, assignment))
+func NewRoleAssignment(f XContext, assignmentSpec xappregistrationv1beta1.RoleAssignment) (*RoleAssignment, error) {
+	resourceName := resource.Name(roleAssignmentName(f.XR.Name, assignmentSpec))
 	observed, err := composer.ConvertObserved[appv1beta1.RoleAssignment](f.Observed, resourceName)
 	if err != nil {
 		return nil, err
@@ -38,18 +41,18 @@ func NewRoleAssignment(f XContext, assignment xappregistrationv1beta1.RoleAssign
 		XComposer: XComposer{
 			FunctionContext: f,
 			ResourceName:    resourceName,
-			ConditionType:   "RoleAssignment" + pascal(assignment.Role) + assignmentHash(assignment) + "Ready",
+			ConditionType:   "RoleAssignment" + pascal(assignmentSpec.Role) + assignmentHash(assignmentSpec) + "Ready",
 		},
-		assignment:       assignment,
-		ObservedResource: observed,
-		Principal:        principal,
+		AssignmentSpec:    assignmentSpec,
+		ObservedResource:  observed,
+		ObservedPrincipal: principal,
 	}, nil
 }
 
 // ComposeDesiredResource builds the desired RoleAssignment. It returns nil until the
 // Principal has surfaced its object ID; a later reconcile composes the assignment.
 func (s *RoleAssignment) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if s.Principal == nil || s.Principal.Status.AtProvider.ObjectID == nil {
+	if s.ObservedPrincipal == nil || s.ObservedPrincipal.Status.AtProvider.ObjectID == nil {
 		return nil, nil
 	}
 	return s.ComposeDesiredResourceFrom(s.createResource())
@@ -73,17 +76,17 @@ func (s *RoleAssignment) createResource() *appv1beta1.RoleAssignment {
 	name := s.FunctionContext.XR.GetName()
 	defaults := s.FunctionContext.Defaults
 
-	appRoleID := roleUID(name, s.assignment.Role)
+	appRoleID := roleUID(name, s.AssignmentSpec.Role)
 
 	return &appv1beta1.RoleAssignment{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: roleAssignmentName(name, s.assignment),
+			Name: roleAssignmentName(name, s.AssignmentSpec),
 		},
 		Spec: appv1beta1.RoleAssignmentSpec{
 			ForProvider: appv1beta1.RoleAssignmentParameters{
 				AppRoleID:         &appRoleID,
-				ResourceObjectID:  s.Principal.Status.AtProvider.ObjectID,
-				PrincipalObjectID: &s.assignment.GroupObjectID,
+				ResourceObjectID:  s.ObservedPrincipal.Status.AtProvider.ObjectID,
+				PrincipalObjectID: &s.AssignmentSpec.GroupObjectID,
 			},
 			ManagedResourceSpec: commonv2.ManagedResourceSpec{
 				ProviderConfigReference: &commonv1.ProviderConfigReference{

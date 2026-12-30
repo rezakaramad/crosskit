@@ -11,7 +11,7 @@ func TestClientIDSecret_createResource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Application = observedApplication()
+	r.ObservedApplication = observedApplication()
 
 	got := r.createResource()
 
@@ -24,8 +24,8 @@ func TestClientIDSecret_createResource(t *testing.T) {
 	if want := "client-id-grafana-pillow-factory"; got.Name != want {
 		t.Errorf("metadata.name = %q, want %q", got.Name, want)
 	}
-	if want := "app-client-uuid"; string(got.Data[clientIDKey]) != want {
-		t.Errorf("Data[%q] = %q, want %q (observed Application ClientID)", clientIDKey, got.Data[clientIDKey], want)
+	if want := "app-client-uuid"; string(got.Data["client-id"]) != want {
+		t.Errorf("Data[%q] = %q, want %q (observed Application ClientID)", "client-id", got.Data["client-id"], want)
 	}
 }
 

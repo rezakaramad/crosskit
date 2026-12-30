@@ -18,7 +18,7 @@ func TestRoleAssignment_createResource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.Principal = observedPrincipal()
+	r.ObservedPrincipal = observedPrincipal()
 
 	got := r.createResource()
 

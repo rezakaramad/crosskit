@@ -18,7 +18,8 @@ import (
 type PermissionGrant struct {
 	XComposer
 	ObservedResource *serviceprincipaldelegatedv1beta1.PermissionGrant
-	Principal        *serviceprincipalsv1beta1.Principal
+	// ObservedPrincipal is the service principal the scopes are granted to; its object ID is needed first.
+	ObservedPrincipal *serviceprincipalsv1beta1.Principal
 }
 
 // NewPermissionGrant creates a PermissionGrant composer. It also looks up the observed
@@ -41,15 +42,15 @@ func NewPermissionGrant(f XContext) (*PermissionGrant, error) {
 			ResourceName:    resourceName,
 			ConditionType:   "PermissionGrantReady",
 		},
-		ObservedResource: observed,
-		Principal:        principal,
+		ObservedResource:  observed,
+		ObservedPrincipal: principal,
 	}, nil
 }
 
 // ComposeDesiredResource builds the desired PermissionGrant. It returns nil until the
 // Principal has surfaced its object ID; a later reconcile composes the grant.
 func (g *PermissionGrant) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if g.Principal == nil || g.Principal.Status.AtProvider.ObjectID == nil {
+	if g.ObservedPrincipal == nil || g.ObservedPrincipal.Status.AtProvider.ObjectID == nil {
 		return nil, nil
 	}
 	return g.ComposeDesiredResourceFrom(g.createResource())
@@ -79,7 +80,7 @@ func (g *PermissionGrant) createResource() *serviceprincipaldelegatedv1beta1.Per
 		},
 		Spec: serviceprincipaldelegatedv1beta1.PermissionGrantSpec{
 			ForProvider: serviceprincipaldelegatedv1beta1.PermissionGrantParameters{
-				ServicePrincipalObjectID:         g.Principal.Status.AtProvider.ObjectID,
+				ServicePrincipalObjectID:         g.ObservedPrincipal.Status.AtProvider.ObjectID,
 				ResourceServicePrincipalObjectID: &defaults.MsGraphObjectID,
 				ClaimValues: []*string{
 					new("openid"),

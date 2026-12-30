@@ -9,15 +9,13 @@ import (
 	"github.com/crossplane/function-sdk-go/resource"
 )
 
-// clientIDKey is the key of the client ID in the Secret.
-const clientIDKey = "client-id"
-
 // ClientIDSecret composes a Secret holding the client ID of the app registration.
 // The provider only reports the client ID in the Application's status, which apps cannot read.
 type ClientIDSecret struct {
 	XComposer
 	ObservedResource *corev1.Secret
-	Application      *applicationsv1beta1.Application
+	// ObservedApplication is the app registration the Secret is created on; its object ID is needed first.
+	ObservedApplication *applicationsv1beta1.Application
 }
 
 // NewClientIDSecret creates a ClientIDSecret composer. It also looks up the observed
@@ -40,15 +38,15 @@ func NewClientIDSecret(f XContext) (*ClientIDSecret, error) {
 			ResourceName:    resourceName,
 			ConditionType:   "ClientIDSecretReady",
 		},
-		ObservedResource: observed,
-		Application:      application,
+		ObservedResource:    observed,
+		ObservedApplication: application,
 	}, nil
 }
 
 // ComposeDesiredResource builds the desired Secret. It returns nil until the
 // Application has surfaced its client ID; a later reconcile composes the Secret.
 func (s *ClientIDSecret) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if s.Application == nil || s.Application.Status.AtProvider.ClientID == nil {
+	if s.ObservedApplication == nil || s.ObservedApplication.Status.AtProvider.ClientID == nil {
 		return nil, nil
 	}
 	return s.ComposeDesiredResourceFrom(s.createResource())
@@ -67,7 +65,7 @@ func (s *ClientIDSecret) createResource() *corev1.Secret {
 		},
 		Type: corev1.SecretTypeOpaque,
 		Data: map[string][]byte{
-			clientIDKey: []byte(*s.Application.Status.AtProvider.ClientID),
+			"client-id": []byte(*s.ObservedApplication.Status.AtProvider.ClientID),
 		},
 	}
 }

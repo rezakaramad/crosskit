@@ -21,7 +21,8 @@ const tokenExchangeAudience = "api://AzureADTokenExchange"
 type FederatedIdentityCredential struct {
 	XComposer
 	ObservedResource *applicationsv1beta1.FederatedIdentityCredential
-	Application      *applicationsv1beta1.Application
+	// ObservedApplication is the app registration the FederatedIdentityCredential is created on; its object ID is needed first.
+	ObservedApplication *applicationsv1beta1.Application
 }
 
 // NewFederatedIdentityCredential creates a FederatedIdentityCredential composer. It also looks up the
@@ -48,15 +49,15 @@ func NewFederatedIdentityCredential(f XContext) (*FederatedIdentityCredential, e
 			ResourceName:    resourceName,
 			ConditionType:   "FederatedIdentityCredentialReady",
 		},
-		ObservedResource: observed,
-		Application:      application,
+		ObservedResource:    observed,
+		ObservedApplication: application,
 	}, nil
 }
 
 // ComposeDesiredResource builds the desired FederatedIdentityCredential. It returns nil until the
 // Application has surfaced its object ID; a later reconcile composes the credential.
 func (c *FederatedIdentityCredential) ComposeDesiredResource() (*composer.DesiredResource, error) {
-	if c.Application == nil || c.Application.Status.AtProvider.ObjectID == nil {
+	if c.ObservedApplication == nil || c.ObservedApplication.Status.AtProvider.ObjectID == nil {
 		return nil, nil
 	}
 	return c.ComposeDesiredResourceFrom(c.createResource())
@@ -80,7 +81,7 @@ func (c *FederatedIdentityCredential) createResource() *applicationsv1beta1.Fede
 	xr := c.FunctionContext.XR
 	defaults := c.FunctionContext.Defaults
 
-	applicationID := applicationProviderID(*c.Application.Status.AtProvider.ObjectID)
+	applicationID := applicationProviderID(*c.ObservedApplication.Status.AtProvider.ObjectID)
 	subject := fmt.Sprintf("system:serviceaccount:%s:%s", xr.GetNamespace(), xr.Spec.ServiceAccountName)
 
 	return &applicationsv1beta1.FederatedIdentityCredential{
