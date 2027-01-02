@@ -1,0 +1,16 @@
+apiVersion: slack.m.rezakara.demo/v1alpha1
+kind: ClusterProviderConfig
+metadata:
+  name: slack
+spec:
+  credentials:
+    source: Secret
+    appSecretRef:
+      namespace: crossplane-system
+      name: slack-provisioner-app
+    tokenSecretRef:
+      namespace: crossplane-system
+      name: slack-provisioner-tokens
+  tokenRotation:
+    enabled: true
+    refreshBefore: 2h

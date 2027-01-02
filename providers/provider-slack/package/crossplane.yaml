@@ -1,0 +1,14 @@
+apiVersion: meta.pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-slack
+  annotations:
+    meta.crossplane.io/source: github.com/rezakaramad/crosskit/providers/provider-slack
+    meta.crossplane.io/license: Apache-2.0
+    meta.crossplane.io/description: |
+      Manages Slack channels and channel members.
+spec:
+  crossplane:
+    version: ">=v2.0.0"
+  capabilities:
+    - safe-start

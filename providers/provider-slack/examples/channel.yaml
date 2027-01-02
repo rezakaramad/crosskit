@@ -1,0 +1,15 @@
+apiVersion: slack.m.rezakara.demo/v1alpha1
+kind: Channel
+metadata:
+  name: support
+  namespace: pillow-factory
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: slack
+  forProvider:
+    name: pillow-factory-support
+    visibility: Private
+    topic: "Support for pillow-factory"
+    purpose: "Ask @platform-support"
+    actionOnDestroy: Archive

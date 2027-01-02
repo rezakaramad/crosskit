@@ -1,0 +1,27 @@
+apiVersion: slack.m.rezakara.demo/v1alpha1
+kind: ChannelMember
+metadata:
+  name: alice
+  namespace: pillow-factory
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: slack
+  forProvider:
+    channelRef:
+      name: support
+    email: alice@example.com
+---
+apiVersion: slack.m.rezakara.demo/v1alpha1
+kind: ChannelMember
+metadata:
+  name: platform-support
+  namespace: pillow-factory
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: slack
+  forProvider:
+    channelRef:
+      name: support
+    userId: U0PLATSUP1
